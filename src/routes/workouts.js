@@ -4,6 +4,7 @@ import db from '../db.js';
 import { authenticateToken } from '../middleware/auth.js';
 import { normalizeHuaweiWorkout } from '../utils/normalize.js';
 import { generateTCX } from '../services/tcx.js';
+import { enqueueUpload, getUploadStatusFromDb } from '../services/queue.js';
 
 const router = Router();
 
@@ -12,8 +13,11 @@ router.use(authenticateToken);
 router.post('/', (req, res) => {
   const { huaweiJson, name } = req.body;
 
-  if (!huaweiJson) {
+  if (!huaweiJson || typeof huaweiJson !== 'object') {
     return res.status(400).json({ error: 'huaweiJson is required' });
+  }
+  if (!huaweiJson.sportType || !huaweiJson.startTime || !Array.isArray(huaweiJson.laps)) {
+    return res.status(400).json({ error: 'huaweiJson must include sportType, startTime, and laps (array)' });
   }
 
   try {
@@ -61,7 +65,7 @@ router.get('/:id/tcx', (req, res) => {
   res.send(workout.tcx_content);
 });
 
-router.post('/:id/upload', async (req, res) => {
+router.post('/:id/upload', (req, res) => {
   const workout = db.prepare(
     'SELECT id, status FROM workouts WHERE id = ? AND athlete_id = ?'
   ).get(req.params.id, req.athleteId);
@@ -74,7 +78,6 @@ router.post('/:id/upload', async (req, res) => {
     return res.status(409).json({ error: 'Workout already uploaded' });
   }
 
-  const { enqueueUpload } = await import('../services/queue.js');
   const result = enqueueUpload(workout.id);
 
   res.status(202).json({
@@ -84,7 +87,7 @@ router.post('/:id/upload', async (req, res) => {
   });
 });
 
-router.get('/:id/status', async (req, res) => {
+router.get('/:id/status', (req, res) => {
   const workout = db.prepare(
     'SELECT id FROM workouts WHERE id = ? AND athlete_id = ?'
   ).get(req.params.id, req.athleteId);
@@ -93,7 +96,6 @@ router.get('/:id/status', async (req, res) => {
     return res.status(404).json({ error: 'Workout not found' });
   }
 
-  const { getUploadStatusFromDb } = await import('../services/queue.js');
   const status = getUploadStatusFromDb(workout.id);
 
   res.json({

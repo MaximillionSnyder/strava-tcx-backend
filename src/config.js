@@ -1,5 +1,9 @@
 import 'dotenv/config';
 
+if (!process.env.JWT_SECRET && process.env.NODE_ENV === 'production') {
+  throw new Error('JWT_SECRET environment variable is required');
+}
+
 export default {
   port: process.env.PORT || 3000,
   jwtSecret: process.env.JWT_SECRET || 'dev-secret',

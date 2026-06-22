@@ -29,8 +29,7 @@ export async function uploadTCX(accessToken, tcxContent, name = 'Workout') {
 
   const response = await axios.post(config.strava.uploadUrl, formData, {
     headers: {
-      'Authorization': `Bearer ${accessToken}`,
-      ...formData.getHeaders?.() || {}
+      'Authorization': `Bearer ${accessToken}`
     }
   });
   return response.data;

@@ -60,13 +60,19 @@ async function processQueue() {
   try {
     while (true) {
       if (!canUpload()) {
-        const waitTime = 60000;
-        await new Promise(resolve => setTimeout(resolve, waitTime));
+        const oldestTimestamp = uploadTimestamps[0];
+        const waitUntil = oldestTimestamp + 15 * 60 * 1000;
+        const waitTime = Math.min(waitUntil - Date.now(), 60000);
+        if (waitTime > 0) {
+          await new Promise(resolve => setTimeout(resolve, waitTime));
+        }
         continue;
       }
 
       const item = db.prepare(
-        'SELECT id, workout_id FROM upload_queue WHERE status = ? ORDER BY id ASC LIMIT 1'
+        `SELECT id, workout_id, attempts FROM upload_queue
+         WHERE status = ? AND (next_retry_at IS NULL OR next_retry_at <= datetime('now'))
+         ORDER BY id ASC LIMIT 1`
       ).get('queued');
 
       if (!item) break;
